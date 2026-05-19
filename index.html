@@ -1,0 +1,2146 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Circuits voiture - local</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+    <style>
+        :root {
+            --bg: #f5f4f0;
+            --surf: #faf9f6;
+            --s2: #fff;
+            --muted: #7a7974;
+            --text: #1e1c18;
+            --pr: #016b72;
+            --prhi: #d0e8e6;
+            --red: #c0392b;
+            --font: system-ui,"Helvetica Neue",sans-serif
+        }
+
+        [data-dark] {
+            --bg: #141312;
+            --surf: #1a1917;
+            --s2: #201e1d;
+            --muted: #6b6a67;
+            --text: #d4d2cf;
+            --pr: #3d9fa8;
+            --prhi: #1f3536
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0
+        }
+
+        body {
+            font-family: var(--font);
+            background: var(--bg);
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            height: 100dvh;
+            overflow: hidden
+        }
+
+        button, input {
+            font: inherit;
+            color: inherit
+        }
+
+        header {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 0 12px;
+            height: 50px;
+            background: var(--surf);
+            border-bottom: 1px solid #0001;
+            flex-shrink: 0
+        }
+
+        .hlogo {
+            font-weight: 700;
+            font-size: 14px;
+            flex: 1
+        }
+
+        .hstatus {
+            font-size: 10px;
+            color: var(--pr)
+        }
+
+        .hbtn {
+            border: 1px solid #0002;
+            background: transparent;
+            border-radius: 7px;
+            padding: 6px 10px;
+            cursor: pointer;
+            font-size: 12px;
+            color: var(--muted);
+            white-space: nowrap;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px
+        }
+
+            .hbtn:hover {
+                background: #0001
+            }
+
+            .hbtn.primary {
+                background: var(--pr);
+                color: #fff;
+                border-color: var(--pr)
+            }
+
+                .hbtn.primary:hover {
+                    opacity: .88
+                }
+
+            .hbtn.danger:hover {
+                background: #f001;
+                color: var(--red)
+            }
+
+            .hbtn.success {
+                background: #2d7a2d;
+                color: #fff;
+                border-color: #2d7a2d
+            }
+
+                .hbtn.success:hover {
+                    opacity: .88
+                }
+
+        #fileInput {
+            display: none
+        }
+
+        .app {
+            display: flex;
+            flex: 1;
+            min-height: 0
+        }
+
+        .sidebar {
+            width: 320px;
+            flex-shrink: 0;
+            background: var(--surf);
+            border-right: 1px solid #0001;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden
+        }
+
+        .mapwrap {
+            flex: 1;
+            position: relative
+        }
+
+        #map {
+            width: 100%;
+            height: 100%
+        }
+
+        .panel {
+            padding: 10px 13px;
+            border-bottom: 1px solid #0001;
+            flex-shrink: 0
+        }
+
+        .ptitle {
+            font-size: 10px;
+            letter-spacing: .07em;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin-bottom: 6px;
+            font-weight: 600
+        }
+
+        .row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            padding: 2px 0
+        }
+
+            .row span {
+                color: var(--muted)
+            }
+
+            .row strong {
+                color: var(--text)
+            }
+
+        .note {
+            font-size: 11px;
+            color: var(--muted);
+            line-height: 1.5
+        }
+
+        .days-scroll {
+            flex: 1;
+            overflow-y: auto;
+            padding: 7px 7px 40px
+        }
+
+        .day-card {
+            border: 1px solid #0001;
+            background: var(--s2);
+            border-radius: 11px;
+            margin-bottom: 6px;
+            overflow: hidden
+        }
+
+        .day-head {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 12px;
+            cursor: pointer;
+            user-select: none
+        }
+
+            .day-head:hover, .day-head.active-head {
+                background: var(--prhi)
+            }
+
+        .day-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            flex-shrink: 0
+        }
+
+        .day-title-wrap {
+            flex: 1
+        }
+
+        .day-name {
+            font-weight: 700;
+            font-size: 13px
+        }
+
+        .day-sub {
+            font-size: 10px;
+            color: var(--muted);
+            margin-top: 1px
+        }
+
+        .day-chevron {
+            font-size: 11px;
+            color: var(--muted);
+            transition: transform .2s;
+            flex-shrink: 0
+        }
+
+            .day-chevron.open {
+                transform: rotate(90deg)
+            }
+
+        .multi-chk {
+            width: 15px;
+            height: 15px;
+            accent-color: var(--pr);
+            cursor: pointer;
+            flex-shrink: 0;
+            margin-right: 2px
+        }
+
+        .day-body {
+            display: none;
+            padding: 0 8px 8px;
+            flex-direction: column;
+            gap: 2px
+        }
+
+            .day-body.open {
+                display: flex
+            }
+
+        .step {
+            display: grid;
+            grid-template-columns: 18px 1fr auto 26px;
+            gap: 3px;
+            align-items: center;
+            font-size: 11px;
+            padding: 5px 7px;
+            border-radius: 7px;
+            background: #0001;
+            cursor: default
+        }
+
+            .step.off {
+                opacity: .35;
+                text-decoration: line-through
+            }
+
+            .step.active-step {
+                background: var(--prhi)
+            }
+
+        .sn {
+            color: var(--muted);
+            font-variant-numeric: tabular-nums
+        }
+
+        .sname {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-weight: 500;
+            cursor: pointer
+        }
+
+            .sname:hover {
+                color: var(--pr);
+                text-decoration: underline
+            }
+
+        .stime {
+            font-size: 10px;
+            color: var(--pr);
+            white-space: nowrap
+        }
+
+        .dbtn {
+            width: 22px;
+            height: 22px;
+            border-radius: 6px;
+            border: none;
+            background: transparent;
+            cursor: pointer;
+            font-size: 13px;
+            color: var(--muted)
+        }
+
+            .dbtn:hover {
+                background: #f001;
+                color: var(--red)
+            }
+
+        .map-info {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            z-index: 500;
+            background: var(--surf);
+            border: 1px solid #0001;
+            border-radius: 10px;
+            padding: 9px 12px;
+            min-width: 160px;
+            box-shadow: 0 3px 12px #0002;
+            display: none
+        }
+
+        .mi-label {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: .05em;
+            color: var(--muted)
+        }
+
+        .mi-val {
+            font-weight: 700;
+            font-size: 13px;
+            margin-top: 2px
+        }
+
+        .mi-row {
+            display: flex;
+            gap: 10px;
+            margin-top: 5px;
+            font-size: 11px;
+            color: var(--muted)
+        }
+
+            .mi-row strong {
+                color: var(--text)
+            }
+
+        .dropzone {
+            position: absolute;
+            inset: 16px;
+            z-index: 700;
+            border: 2px dashed transparent;
+            border-radius: 16px;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 8px;
+            background: rgba(1,107,114,.07);
+            color: var(--pr);
+            font-weight: 700;
+            text-align: center;
+            pointer-events: none
+        }
+
+            .dropzone.active {
+                display: flex;
+                border-color: var(--pr);
+                backdrop-filter: blur(2px)
+            }
+
+            .dropzone small {
+                font-weight: 400;
+                color: var(--muted);
+                font-size: 12px
+            }
+
+        .overlay {
+            position: fixed;
+            inset: 0;
+            background: #0008;
+            z-index: 3000;
+            display: flex;
+            align-items: center;
+            justify-content: center
+        }
+
+        .modal {
+            background: var(--surf);
+            border-radius: 16px;
+            max-width: 540px;
+            width: 94%;
+            box-shadow: 0 8px 40px #0005;
+            display: flex;
+            flex-direction: column;
+            max-height: 90dvh;
+            overflow: hidden
+        }
+
+            .modal.small {
+                max-width: 420px
+            }
+
+        .mhdr {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            padding: 18px 20px 0
+        }
+
+        .mtitle {
+            font-weight: 700;
+            font-size: 17px
+        }
+
+        .mclose {
+            border: none;
+            background: transparent;
+            cursor: pointer;
+            font-size: 20px;
+            color: var(--muted);
+            padding: 2px 6px;
+            border-radius: 6px
+        }
+
+            .mclose:hover {
+                background: #0001
+            }
+
+        .mbody {
+            padding: 14px 20px 20px;
+            overflow-y: auto;
+            flex: 1
+        }
+
+        .mphoto {
+            width: 100%;
+            height: 180px;
+            object-fit: cover;
+            border-radius: 10px;
+            margin-bottom: 12px
+        }
+
+        .mphoto-empty {
+            width: 100%;
+            height: 90px;
+            border-radius: 10px;
+            background: var(--prhi);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            margin-bottom: 12px;
+            color: var(--pr)
+        }
+
+        .msect-title {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: .07em;
+            color: var(--muted);
+            margin-bottom: 4px;
+            font-weight: 600
+        }
+
+        .mdesc {
+            font-size: 12px;
+            line-height: 1.65;
+            color: var(--text);
+            margin-bottom: 12px
+        }
+
+        .mlink {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 12px;
+            color: var(--pr);
+            text-decoration: none;
+            border: 1px solid var(--prhi);
+            border-radius: 6px;
+            padding: 5px 10px;
+            margin-right: 6px;
+            margin-bottom: 6px
+        }
+
+            .mlink:hover {
+                background: var(--prhi)
+            }
+
+        .mcoords {
+            font-size: 11px;
+            font-family: monospace;
+            color: var(--muted)
+        }
+
+        .mbtns {
+            display: flex;
+            gap: 8px;
+            justify-content: flex-end;
+            padding: 12px 20px 16px;
+            border-top: 1px solid #0001;
+            flex-shrink: 0
+        }
+
+        .btn {
+            padding: 7px 14px;
+            border-radius: 8px;
+            border: 1px solid #0001;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 500
+        }
+
+        .btn-red {
+            background: var(--red);
+            color: #fff;
+            border-color: var(--red)
+        }
+
+            .btn-red:hover {
+                opacity: .85
+            }
+
+        .btn-gr {
+            background: var(--pr);
+            color: #fff;
+            border-color: var(--pr)
+        }
+
+            .btn-gr:hover {
+                opacity: .85
+            }
+
+        .form-group {
+            margin-bottom: 12px
+        }
+
+        .form-label {
+            display: block;
+            font-size: 11px;
+            color: var(--muted);
+            margin-bottom: 4px;
+            font-weight: 600
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 8px 10px;
+            border: 1px solid #0002;
+            border-radius: 7px;
+            background: var(--bg);
+            color: var(--text);
+            font-size: 13px
+        }
+
+            .form-input:focus {
+                outline: none;
+                border-color: var(--pr);
+                box-shadow: 0 0 0 2px var(--prhi)
+            }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px
+        }
+
+        .form-select {
+            width: 100%;
+            padding: 8px 10px;
+            border: 1px solid #0002;
+            border-radius: 7px;
+            background: var(--bg);
+            color: var(--text);
+            font-size: 13px
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 60px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #222;
+            color: #fff;
+            border-radius: 10px;
+            padding: 10px 20px;
+            font-size: 13px;
+            z-index: 5000;
+            box-shadow: 0 4px 20px #0006;
+            opacity: 0;
+            transition: opacity .3s;
+            pointer-events: none;
+            white-space: nowrap
+        }
+
+            .toast.show {
+                opacity: 1
+            }
+
+        .logbar {
+            padding: 4px 13px;
+            font-size: 10px;
+            color: var(--muted);
+            border-top: 1px solid #0001;
+            background: var(--surf);
+            font-family: monospace;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            flex-shrink: 0
+        }
+
+        .hidden {
+            display: none !important
+        }
+
+        @media(max-width:800px) {
+            .app {
+                flex-direction: column
+            }
+
+            .sidebar {
+                width: 100%;
+                max-height: 44dvh;
+                border-right: none;
+                border-bottom: 1px solid #0001
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div style="flex:1;min-width:0">
+            <div class="hlogo">🗺 Circuits voiture <span style="font-weight:400;color:var(--muted)">local</span></div>
+            <div class="hstatus" id="serverStatus"></div>
+        </div>
+        <button class="hbtn" id="openExcelBtn" type="button">📂 Charger</button>
+        <input type="file" id="fileInput" accept=".xlsx,.xls" />
+        <button class="hbtn primary hidden" id="saveBtn">💾 Sauvegarder</button>
+        <button class="hbtn success" id="addStepBtn">➕ Ajouter</button>
+        <button class="hbtn" id="themeBtn">◐</button>
+        <button class="hbtn danger" id="clearLocalBtn" title="Vider la mémoire locale">🧹</button>
+    </header>
+
+    <div class="app">
+        <aside class="sidebar">
+            <div class="panel">
+                <div class="ptitle">Résumé journée</div>
+                <div id="summary"><div class="note">Sélectionnez une journée.</div></div>
+            </div>
+            <div style="padding:8px 13px 4px;flex-shrink:0">
+                <div class="ptitle">Journées</div>
+            </div>
+            <div class="days-scroll" id="daysWrap">
+                <div class="note" style="padding:4px">Aucun fichier chargé.</div>
+            </div>
+        </aside>
+
+        <div class="mapwrap" id="dropTarget">
+            <div id="map"></div>
+            <div class="dropzone" id="dropZone">
+                <span style="font-size:38px">📂</span>
+                Déposez votre fichier Excel ici
+                <small>.xlsx ou .xls</small>
+            </div>
+            <div class="map-info" id="mapInfo">
+                <div class="mi-label">Journée active</div>
+                <div class="mi-val" id="miDay">—</div>
+                <div class="mi-row">
+                    <div><strong id="miKm">—</strong><br>km</div>
+                    <div><strong id="miDur">—</strong><br>route</div>
+                    <div><strong id="miPts">—</strong><br>étapes</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="logbar" id="logBar">Prêt.</div>
+    <div class="toast" id="toast"></div>
+
+    <div class="overlay hidden" id="placeOverlay">
+        <div class="modal">
+            <div class="mhdr">
+                <div>
+                    <div class="mtitle" id="placeTitle"></div>
+                    <div style="font-size:11px;color:var(--muted);margin-top:2px" id="placeType"></div>
+                </div>
+                <button class="mclose" id="placeClose">×</button>
+            </div>
+            <div class="mbody">
+                <div id="placePhotoWrap"></div>
+                <div class="msect-title">Modifier journée/heure</div>
+                <div class="form-row" style="margin-bottom:12px">
+                    <div class="form-group">
+                        <label class="form-label">Journée</label>
+                        <select class="form-select" id="editDay"></select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Heure départ</label>
+                        <input type="time" class="form-input" id="editTime" />
+                    </div>
+                </div>
+                <div class="form-row" style="margin-bottom:12px">
+                    <div class="form-group">
+                        <label class="form-label">Durée activité (min)</label>
+                        <input type="number" class="form-input" id="editDur" min="0" placeholder="0" />
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Type</label>
+                        <select class="form-select" id="editType">
+                            <option value="">-</option>
+                            <option value="hotel">🏨 Hôtel</option>
+                            <option value="restaurant">🍽 Restaurant</option>
+                            <option value="visited">📍 Visite</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row" style="margin-bottom:12px">
+                    <div class="form-group">
+                        <label class="form-label">DA (Départ/Arrivée)</label>
+                        <select class="form-select" id="editDA">
+                            <option value="">Normal</option>
+                            <option value="D">D - Départ</option>
+                            <option value="A">A - Arrivée</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Transport vers l’étape suivante</label>
+                        <select class="form-select" id="editLegMode">
+                            <option value="driving">🚗 Voiture</option>
+                            <option value="walk">🚶 Piéton</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="msect-title">Résumé</div>
+                <div class="mdesc" id="placeDesc">Recherche en cours…</div>
+                <div class="msect-title">Liens utiles</div>
+                <div id="placeLinks" style="margin-bottom:12px"></div>
+                <div class="msect-title">Coordonnées GPS</div>
+                <div class="mcoords" id="placeCoords"></div>
+            </div>
+            <div class="mbtns">
+                <button class="btn" id="placeClose2">Annuler</button>
+                <button class="btn btn-gr" id="placeSaveBtn">💾 Sauvegarder</button>
+                <button class="btn btn-red hidden" id="placeSupprBtn">🗑 Supprimer</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="overlay hidden" id="addStepOverlay">
+        <div class="modal small">
+            <div class="mhdr">
+                <div class="mtitle">➕ Ajouter une étape</div>
+                <button class="mclose" id="addStepClose">×</button>
+            </div>
+            <div class="mbody">
+                <div class="form-group">
+                    <label class="form-label">Journée de voyage *</label>
+                    <select class="form-select" id="newStepDay"></select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Nom du lieu *</label>
+                    <input type="text" class="form-input" id="newStepName" placeholder="Ex: Château de Versailles" />
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Heure départ</label>
+                        <input type="time" class="form-input" id="newStepTime" />
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Durée activité (min)</label>
+                        <input type="number" class="form-input" id="newStepDur" min="0" placeholder="0" />
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Type</label>
+                        <select class="form-select" id="newStepType">
+                            <option value="">-</option>
+                            <option value="hotel">🏨 Hôtel</option>
+                            <option value="restaurant">🍽 Restaurant</option>
+                            <option value="visited">📍 Visite</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Transport vers l’étape suivante</label>
+                        <select class="form-select" id="newStepLegMode">
+                            <option value="driving">🚗 Voiture</option>
+                            <option value="walk">🚶 Piéton</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">DA (Départ/Arrivée)</label>
+                    <select class="form-select" id="newStepDA">
+                        <option value="">Normal</option>
+                        <option value="D">D - Départ</option>
+                        <option value="A">A - Arrivée</option>
+                    </select>
+                </div>
+                <div class="note" style="margin-top:10px;font-size:10px">
+                    ℹ️ La journée correspond directement à la journée du voyage.
+                </div>
+            </div>
+            <div class="mbtns">
+                <button class="btn" id="addStepCancel">Annuler</button>
+                <button class="btn btn-gr" id="addStepCreate">➕ Créer</button>
+            </div>
+        </div>
+    </div>
+
+
+<script>
+    const STORAGE_KEY='circuits_v4';
+    const COLORS=['#016b72','#da7101','#9b2c7b','#1a6fa3','#6b3bba','#3d7a22','#b38800','#a33544'];
+    const LOCAL_MODE = true;
+
+    let map=L.map('map');
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:19}).addTo(map);
+
+    let routeControl=null,days={},activeKey=null,openKeys=new Set(),multiDays=new Set();
+    let mapLayers=[],mapMarkers=[];
+    let currentData=[],rawJson=[],wbRaw=null;
+    let cLat, cLng, cName, cDate, cDA, cStart, cDur, cLegMode, cType;
+let typeOptions = [];
+    let sourceFile='Allemagne.xlsx',sheetName='Sheet1';
+    let currentFileHandle=null;
+    let dirty=false,activePlaceRef=null;
+    let geoCache={};
+    let geoCountryHint='';
+    try{geoCache=JSON.parse(localStorage.getItem('geoCache')||'{}');}catch(e){}
+
+    function escapeHtml(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+    function log(m){document.getElementById('logBar').textContent=m;}
+    let _toastTimeout=null;
+    function setDirty(){dirty=true;document.getElementById('saveBtn').classList.remove('hidden');}
+    function toast(m,ms=2800){
+    const t=document.getElementById('toast');
+    t.textContent=m;
+    t.classList.add('show');
+    if(_toastTimeout)clearTimeout(_toastTimeout);
+    _toastTimeout=setTimeout(()=>{t.classList.remove('show');_toastTimeout=null;},ms);
+    }
+
+    document.getElementById('themeBtn').onclick=()=>document.documentElement.toggleAttribute('data-dark');
+    document.getElementById('clearLocalBtn').onclick=()=>{localStorage.removeItem(STORAGE_KEY);localStorage.removeItem(STORAGE_KEY+'_sel');toast('🧹 Mémoire vidée');log('Mémoire locale vidée.');};
+    document.getElementById('saveBtn').onclick=()=>saveExcelLocal();
+
+    function buildWorkbookForSave(){
+    let wb=wbRaw;
+    if(!wb){
+    wb=XLSX.utils.book_new();
+    sheetName=sheetName||'Sheet1';
+    wb.SheetNames=[];
+    wb.Sheets={};
+    }
+    const ws=XLSX.utils.json_to_sheet(rawJson);
+    wb.Sheets[sheetName]=ws;
+    if(!wb.SheetNames.includes(sheetName))wb.SheetNames.unshift(sheetName);
+    return wb;
+    }
+
+    async function saveExcelLocal(){
+    if(!rawJson.length){toast('⚠ Aucun fichier à sauvegarder');return;}
+    const wb=buildWorkbookForSave();
+    const outName=(sourceFile||'circuits.xlsx').replace(/\.xlsx?$/i,'')+'_modifie.xlsx';
+
+    // Enregistrement direct dans le fichier ouvert : Chrome/Edge uniquement,
+    // et seulement si le fichier a été ouvert avec le bouton Charger.
+    if(currentFileHandle && currentFileHandle.createWritable){
+    try{
+    const data=XLSX.write(wb,{bookType:'xlsx',type:'array'});
+    const blob=new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    const writable=await currentFileHandle.createWritable();
+    await writable.write(blob);
+    await writable.close();
+    dirty=false;
+    document.getElementById('saveBtn').classList.add('hidden');
+    toast('💾 Fichier Excel enregistré');
+    log('Fichier enregistré : '+sourceFile);
+    return;
+    }catch(e){
+    console.warn(e);
+    toast('⚠ Enregistrement direct impossible, téléchargement de secours');
+    }
+    }
+
+    // Secours universel : le navigateur télécharge un nouveau fichier.
+    XLSX.writeFile(wb,outName);
+    dirty=false;
+    document.getElementById('saveBtn').classList.add('hidden');
+    toast('💾 Fichier Excel téléchargé');
+    log('Téléchargement de secours : '+outName);
+    }
+
+    function isoDate(raw){
+    const s=String(raw||'').trim();
+    if(!s)return 'sans-date';
+    if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;
+    const m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+    if(m){
+    let[,dd,mm,yy]=m;
+    if(yy.length===2)yy='20'+yy;
+    return yy+'-'+mm.padStart(2,'0')+'-'+dd.padStart(2,'0');
+    }
+    return s;
+    }
+    function excelDate(iso){
+    const s=String(iso||'').trim();
+    if(!s||s==='sans-date')return '';
+    const m=s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if(!m)return s;
+    const[,yy,mm,dd]=m;
+    return dd+'/'+mm+'/'+yy;
+    }
+    function fmtDate(iso){
+    if(!iso||iso==='sans-date')return 'Sans date';
+    const d=new Date(iso+'T12:00:00');
+    return isNaN(d)?iso:d.toLocaleDateString('fr-FR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
+    }
+    function parseHM(raw){
+    const m=String(raw||'').match(/^(\d{1,2})[h:](\d{2})/i);
+    return m?{h:+m[1],m:+m[2]}:null;
+    }
+    function parseDur(raw){
+    const s=String(raw||'').toLowerCase().trim();
+    let m=s.match(/^(\d+)\s*h(?:\s*(\d+))?/);if(m)return +m[1]*60+(+m[2]||0);
+    m=s.match(/^(\d+)\s*min/);if(m)return +m[1];
+    const n=parseFloat(s.replace(',','.'));return isFinite(n)?Math.round(n*60):0;
+    }
+    function addMin(d,m){return new Date(d.getTime()+m*60000);}
+    function hhmm(d){return d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});}
+
+    function groupByDay(rows){
+    const g={};
+    rows.forEach(r=>{
+    const k=isoDate(r.date)||'sans-date';
+    if(!g[k])g[k]={key:k,color:null,pts:[]};
+    g[k].pts.push(r);
+    });
+    Object.keys(g).sort().forEach((k,i)=>g[k].color=COLORS[i%COLORS.length]);
+    return g;
+    }
+
+ function distKm(a, b) {
+    const R = 6371;
+    const dLat = (b.lat - a.lat) * Math.PI / 180;
+    const dLng = (b.lng - a.lng) * Math.PI / 180;
+    const lat1 = a.lat * Math.PI / 180;
+    const lat2 = b.lat * Math.PI / 180;
+
+    const x =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(lat1) * Math.cos(lat2) *
+        Math.sin(dLng / 2) * Math.sin(dLng / 2);
+
+    return 2 * R * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+}
+
+function pathDistance(points) {
+    let total = 0;
+    for (let i = 0; i < points.length - 1; i++) {
+        total += distKm(points[i], points[i + 1]);
+    }
+    return total;
+}
+
+function nearestOrder(start, middle, end) {
+    const remaining = middle.slice();
+    const ordered = [start];
+    let current = start;
+
+    while (remaining.length) {
+        let bestIndex = 0;
+        let bestDist = Infinity;
+
+        remaining.forEach((p, i) => {
+            const d = distKm(current, p);
+            if (d < bestDist) {
+                bestDist = d;
+                bestIndex = i;
+            }
+        });
+
+        current = remaining.splice(bestIndex, 1)[0];
+        ordered.push(current);
+    }
+
+    if (end) ordered.push(end);
+
+    return ordered;
+}
+
+function bruteForceBestOrder(start, middle, end) {
+    let best = null;
+    let bestDist = Infinity;
+
+    function permute(arr, path) {
+        if (!arr.length) {
+            const fullPath = end ? [start, ...path, end] : [start, ...path];
+            const d = pathDistance(fullPath);
+
+            if (d < bestDist) {
+                bestDist = d;
+                best = fullPath;
+            }
+
+            return;
+        }
+
+        for (let i = 0; i < arr.length; i++) {
+            const next = arr[i];
+            const rest = arr.slice(0, i).concat(arr.slice(i + 1));
+            permute(rest, path.concat(next));
+        }
+    }
+
+    permute(middle, []);
+
+    return best;
+}
+
+function orderedWaypoints(day) {
+    const active = day.pts.filter(p => {
+        return !p.suppressed && !isNaN(p.lat) && !isNaN(p.lng);
+    });
+
+    if (active.length <= 1) return active;
+
+    const dep =
+        active.find(p => String(p.da || '').toUpperCase() === 'D') ||
+        active[0];
+
+    const arr =
+        active.find(p => String(p.da || '').toUpperCase() === 'A') ||
+        null;
+
+    let middle = active.filter(p => p !== dep && p !== arr);
+
+    // Si aucune arrivée A n'est définie, on optimise depuis le départ vers toutes les étapes.
+    // Si une arrivée A existe, elle reste en dernier point.
+    if (middle.length <= 8) {
+        return bruteForceBestOrder(dep, middle, arr);
+    }
+
+    // Sécurité si beaucoup d'étapes : méthode rapide approximative.
+    return nearestOrder(dep, middle, arr);
+}
+
+    function buildSchedule(ordered,totalMin){
+    const st=parseHM(ordered[0].startTime);if(!st)return null;
+    const perLeg=ordered.length>1?totalMin/(ordered.length-1):0;
+    let cur=new Date();cur.setHours(st.h,st.m,0,0);
+    return ordered.map((p,i)=>{
+    if(i>0)cur=addMin(cur,perLeg);
+    const arr=new Date(cur);const dep=addMin(cur,p.actMin||0);cur=dep;
+    return{pt:p,arrival:hhmm(arr),departure:hhmm(dep),durMin:p.actMin||0};
+    });
+    }
+
+    async function geocodeRaw(q){
+    try{
+    const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&addressdetails=1&q='+encodeURIComponent(q),{headers:{Accept:'application/json','Accept-Language':'fr'}});
+    const j=await r.json();
+    if(j&&j[0])return{lat:+j[0].lat,lng:+j[0].lon};
+    }catch(e){}
+    return null;
+    }
+    async function geocode(q,countryHint){
+    countryHint=countryHint||'';
+    q=String(q||'').trim();if(!q)return null;
+    const cacheKey=q+(countryHint?'|'+countryHint:'');
+    if(geoCache[cacheKey])return geoCache[cacheKey];
+    let res=countryHint?await geocodeRaw(q+', '+countryHint):null;
+    if(!res)res=await geocodeRaw(q);
+    if(!res&&q.indexOf(' ')>=0){
+    const parts=q.split(' ');
+    res=await geocodeRaw(parts.slice(1).join(' ')+(countryHint?', '+countryHint:''));
+    }
+    if(res){geoCache[cacheKey]=res;try{localStorage.setItem('geoCache',JSON.stringify(geoCache));}catch(e){}return res;}
+    return null;
+    }
+
+    async function concurrentMap(items, fn, limit = 2, interDelayMs = 1100){
+    const results = new Array(items.length);
+    let i = 0;
+    async function worker(){
+    while(true){
+    const idx = i++;
+    if(idx >= items.length) return;
+    try{ results[idx] = await fn(items[idx], idx); }catch(e){ results[idx] = null; }
+    await new Promise(r=>setTimeout(r, interDelayMs));
+    }
+    }
+    const workers = [];
+    for(let w=0; w<Math.min(limit, items.length); w++) workers.push(worker());
+    await Promise.all(workers);
+    return results;
+    }
+
+    async function wikiSummary(name){
+    try{
+    const r=await fetch('https://fr.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(name),{headers:{Accept:'application/json'}});
+    if(r.ok){
+    const j=await r.json();
+    if(j.extract&&j.extract.length>40)return{text:j.extract.slice(0,400)+(j.extract.length>400?'…':''),img:(j.thumbnail&&j.thumbnail.source)||null,url:(j.content_urls&&j.content_urls.desktop&&j.content_urls.desktop.page)||null};
+    }
+    }catch(e){}
+    return null;
+    }
+
+    const TYPE_ICONS={hotel:'🏨',restaurant:'🍽',visited:'📍',ville:'🏙️',city:'🏙️',village:'🏘️',musee:'🏛','musée':'🏛','château':'🏰',chateau:'🏰',eglise:'⛪','église':'⛪',plage:'🏖',parc:'🌳',shopping:'🛍',bar:'🍺',cafe:'☕','café':'☕',nature:'🌿',monument:'🗿'};
+
+    function normText(v) {
+    return String(v || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+}
+
+function uniqueClean(arr) {
+    const seen = new Set();
+    const out = [];
+
+    arr.forEach(v => {
+        const s = String(v || '').trim();
+        if (!s) return;
+
+        const key = normText(s);
+        if (seen.has(key)) return;
+
+        seen.add(key);
+        out.push(s);
+    });
+
+    return out;
+}
+
+function loadTypeOptionsFromWorkbook(wb) {
+    const listeSheetName = wb.SheetNames.find(n => {
+        return normText(n) === 'liste';
+    });
+
+    if (!listeSheetName) {
+        console.warn('Onglet "Liste" introuvable dans Excel.');
+        return [];
+    }
+
+    const sheet = wb.Sheets[listeSheetName];
+    const rows = XLSX.utils.sheet_to_json(sheet, {
+        header: 1,
+        defval: ''
+    });
+
+    if (!rows.length) return [];
+
+    let headerRowIndex = -1;
+    let typeColIndex = -1;
+
+    for (let r = 0; r < rows.length; r++) {
+        for (let c = 0; c < rows[r].length; c++) {
+            const n = normText(rows[r][c]);
+
+            if (
+                n === 'type' ||
+                n === 'types' ||
+                n === 'liste type' ||
+                n === 'liste types'
+            ) {
+                headerRowIndex = r;
+                typeColIndex = c;
+                break;
+            }
+        }
+
+        if (typeColIndex !== -1) break;
+    }
+
+    // Si aucune colonne "Type" n'est trouvée,
+    // on prend la première colonne non vide de l'onglet Liste.
+    if (typeColIndex === -1) {
+        let bestCol = 0;
+        let bestCount = -1;
+        const maxCols = Math.max(...rows.map(r => r.length));
+
+        for (let c = 0; c < maxCols; c++) {
+            const count = rows
+                .map(r => String(r[c] || '').trim())
+                .filter(Boolean)
+                .length;
+
+            if (count > bestCount) {
+                bestCount = count;
+                bestCol = c;
+            }
+        }
+
+        typeColIndex = bestCol;
+        headerRowIndex = -1;
+    }
+
+    const startRow = headerRowIndex >= 0 ? headerRowIndex + 1 : 0;
+
+    return uniqueClean(
+        rows
+            .slice(startRow)
+            .map(r => r[typeColIndex])
+    );
+}
+
+function populateTypeSelect(sel, selectedValue) {
+    const selected = String(selectedValue || '').trim();
+
+    sel.innerHTML = '';
+
+    const emptyOpt = document.createElement('option');
+    emptyOpt.value = '';
+    emptyOpt.textContent = '-';
+    sel.appendChild(emptyOpt);
+
+    let opts = typeOptions.slice();
+
+    // Si un point existant a un ancien type absent de l'onglet Liste,
+    // on l'ajoute quand même pour ne pas le perdre.
+    if (selected && !opts.some(t => normText(t) === normText(selected))) {
+        opts.unshift(selected);
+    }
+
+    opts.forEach(t => {
+        const opt = document.createElement('option');
+        opt.value = t;
+
+        const icon = TYPE_ICONS[normText(t)] || '';
+        opt.textContent = icon ? icon + ' ' + t : t;
+
+        sel.appendChild(opt);
+    });
+
+    sel.value = selected;
+}
+
+function refreshTypeSelects() {
+    const editSel = document.getElementById('editType');
+    const newSel = document.getElementById('newStepType');
+
+    if (editSel) populateTypeSelect(editSel, editSel.value);
+    if (newSel) populateTypeSelect(newSel, newSel.value);
+}
+
+    function mkIcon(n,color,dim,type){
+    const ico=type?TYPE_ICONS[String(type).toLowerCase().trim()]||null:null;
+    const inner=ico
+    ?'<span style="font-size:14px;line-height:1">'+ico+'</span>'
+    :'<span style="font-size:11px;font-weight:700;color:#fff">'+n+'</span>';
+    return L.divIcon({
+    className:'',
+    html:'<div style="width:30px;height:30px;border-radius:50%;background:'+color+';border:2.5px solid #fff;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px #0004;opacity:'+(dim?0.35:1)+'">'+inner+'</div>',
+    iconSize:[30,30],iconAnchor:[15,15]
+    });
+    }
+
+    function clearMap(){
+    mapLayers.forEach(l=>map.removeLayer(l));mapMarkers.forEach(m=>map.removeLayer(m));
+    mapLayers=[];mapMarkers=[];
+    if(routeControl){map.removeControl(routeControl);routeControl=null;}
+    }
+
+    function saveSelectionState(){
+    try{
+    localStorage.setItem(STORAGE_KEY+'_sel',JSON.stringify({
+    activeKey:activeKey,
+    multiDays:[...multiDays]
+    }));
+    }catch(e){}
+    }
+
+    function restoreSelectionState(){
+    try{
+    const raw=localStorage.getItem(STORAGE_KEY+'_sel');
+    if(!raw)return false;
+    const s=JSON.parse(raw);
+    multiDays=new Set(Array.isArray(s.multiDays)?s.multiDays:[]);
+    activeKey=s.activeKey||null;
+    return true;
+    }catch(e){return false;}
+    }
+
+    function renderDays(){
+    const wrap=document.getElementById('daysWrap');
+    wrap.innerHTML='';
+    const keys=Object.keys(days).sort();
+    if(!keys.length){wrap.innerHTML='<div class="note" style="padding:4px">Aucune journée.</div>';return;}
+    keys.forEach(k=>{
+    const d=days[k];
+    const isOpen=openKeys.has(k);
+    const isActive=k===activeKey;
+    const isMulti=multiDays.has(k);
+    const nbA=d.pts.filter(p=>!p.suppressed).length;
+    const card=document.createElement('div');
+    card.className='day-card';
+    const head=document.createElement('div');
+    head.className='day-head'+(isActive?' active-head':'');
+    head.onclick=()=>toggleDay(k);
+    const dot=document.createElement('div');
+    dot.className='day-dot';
+    dot.style.background=d.color;
+    const titleWrap=document.createElement('div');
+    titleWrap.className='day-title-wrap';
+    const nameDiv=document.createElement('div');
+    nameDiv.className='day-name';
+    nameDiv.textContent=fmtDate(k);
+    const subDiv=document.createElement('div');
+    subDiv.className='day-sub';
+    subDiv.textContent=nbA+'/'+d.pts.length+' étape'+(d.pts.length>1?'s':'');
+    titleWrap.appendChild(nameDiv);
+    titleWrap.appendChild(subDiv);
+    const label=document.createElement('label');
+    label.title='Afficher sur la carte';
+    label.style.display='flex';
+    label.style.alignItems='center';
+    label.style.gap='3px';
+    label.style.marginRight='4px';
+    label.style.cursor='pointer';
+    label.onclick=(e)=>e.stopPropagation();
+    const chk=document.createElement('input');
+    chk.type='checkbox';
+    chk.className='multi-chk';
+    chk.checked=isMulti;
+    chk.onchange=(e)=>toggleMultiDay(k,e.target.checked,e);
+    const calSpan=document.createElement('span');
+    calSpan.style.fontSize='10px';
+    calSpan.style.color='var(--muted)';
+    calSpan.textContent='🗓';
+    label.appendChild(chk);
+    label.appendChild(calSpan);
+    const chevron=document.createElement('span');
+    chevron.className='day-chevron'+(isOpen?' open':'');
+    chevron.textContent='▶';
+    head.appendChild(dot);
+    head.appendChild(titleWrap);
+    head.appendChild(label);
+    head.appendChild(chevron);
+    const body=document.createElement('div');
+    body.className='day-body'+(isOpen?' open':'');
+    d.pts.forEach((p,i)=>{
+    const step=document.createElement('div');
+    step.className='step'+(p.suppressed?' off':'')+(isActive?' active-step':'');
+    const sn=document.createElement('span'); sn.className='sn'; sn.textContent=(i+1);
+    const sname=document.createElement('span'); sname.className='sname'; sname.textContent=p.name;
+    sname.onclick=()=>openPlace(k,i);
+    const stime=document.createElement('span'); stime.className='stime';
+    const tStr=(!p.suppressed&&p._sched)?p._sched.arrival+'→'+p._sched.departure:'';
+    stime.textContent=tStr;
+    const btn=document.createElement('button'); btn.className='dbtn';
+    btn.title=(p.suppressed?'Restaurer':'Supprimer');
+    btn.innerText=p.suppressed?'↩':'🗑';
+    btn.onclick=(e)=>toggleSupp(k,i,e);
+    step.appendChild(sn); step.appendChild(sname); step.appendChild(stime); step.appendChild(btn);
+    body.appendChild(step);
+    });
+    card.appendChild(head);
+    card.appendChild(body);
+    wrap.appendChild(card);
+    });
+    }
+
+    function toggleDay(key){
+    if(openKeys.has(key)){openKeys.delete(key);}else openKeys.add(key);
+    if(multiDays.size===0)multiDays.add(key);
+    activeKey=key;
+    saveSelectionState();
+    selectDay(key);
+    renderDays();
+    }
+
+    function renderSummary(day,km,dur,sched){
+    const el=document.getElementById('summary');
+    if(!day){el.innerHTML='<div class="note">Sélectionnez une journée.</div>';return;}
+    let h='<div class="row"><span>Date</span><strong>'+fmtDate(day.key)+'</strong></div>'+
+    '<div class="row"><span>Distance</span><strong>'+km+'</strong></div>'+
+    '<div class="row"><span>Route</span><strong>'+dur+'</strong></div>'+
+    '<div class="row"><span>Étapes actives</span><strong>'+day.pts.filter(p=>!p.suppressed).length+'</strong></div>'+
+    '<div class="row"><span>Départ estimé</span><strong>'+(sched&&sched.length?sched[0].arrival:'—')+'</strong></div>'+
+    '<div class="row"><span>Arrivée estimée</span><strong>'+(sched&&sched.length?sched[sched.length-1].departure:'—')+'</strong></div>';
+    if(sched){
+    h+='<div style="margin-top:8px;font-size:10px;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Horaires</div>';
+    sched.forEach((s,i)=>{
+    h+='<div class="step" style="margin-bottom:2px"><span class="sn">'+(i+1)+'</span><span class="sname" style="cursor:default">'+escapeHtml(s.pt.name)+'</span><span class="stime">'+s.arrival+'→'+s.departure+'</span><span></span></div>';
+    if(s.durMin)h+='<div style="font-size:10px;color:var(--muted);padding:0 6px 3px 22px">⏱ '+s.durMin+' min</div>';
+    });
+    }
+    el.innerHTML=h;
+    }
+
+    function makeFallbackRoute(a,b,mode,color){
+    const distance=distKm(a,b)*1000;
+    const speedKmh=mode==='walk'?4.8:50;
+    const totalTime=distance/(speedKmh*1000/3600);
+    const line=L.polyline([[a.lat,a.lng],[b.lat,b.lng]],{
+    color:color,
+    weight:mode==='walk'?4:3,
+    dashArray:mode==='walk'?'3,7':'6,8',
+    opacity:.65
+    }).addTo(map);
+    mapLayers.push(line);
+    return{
+    summary:{totalDistance:distance,totalTime:totalTime},
+    coordinates:[{lat:a.lat,lng:a.lng},{lat:b.lat,lng:b.lng}],
+    fallback:true
+    };
+    }
+
+    function routeSegment(a,b,mode,color){
+    mode=normLegMode(mode);
+    return new Promise((resolve)=>{
+    let done=false;
+    const finish=function(route){
+    if(done)return;
+    done=true;
+    resolve(route);
+    };
+    const r=L.Routing.control({
+    waypoints:[L.latLng(a.lat,a.lng),L.latLng(b.lat,b.lng)],
+    router:new L.Routing.OSRMv1({
+    serviceUrl:'https://router.project-osrm.org/route/v1',
+    profile:mode==='walk'?'foot':'driving'
+    }),
+    show:false,
+    addWaypoints:false,
+    draggableWaypoints:false,
+    fitSelectedRoutes:false,
+    routeWhileDragging:false,
+    lineOptions:{styles:[{color:color,opacity:.9,weight:5,dashArray:mode==='walk'?'3,7':null},{color:'#fff',opacity:.35,weight:2}]},
+    createMarker:()=>null
+    });
+    r.on('routesfound',function(e){
+    const route=e.routes[0];
+    const line=L.polyline(route.coordinates.map(c=>[c.lat,c.lng]),{
+    color:color,
+    weight:mode==='walk'?4:5,
+    opacity:.9,
+    dashArray:mode==='walk'?'3,7':null
+    }).addTo(map);
+    mapLayers.push(line);
+
+    // Le serveur OSRM public n'est pas toujours fiable pour le profil piéton.
+    // On garde la géométrie retournée, mais on force un temps piéton réaliste.
+    if(mode==='walk'){
+    const distance=route.summary.totalDistance||distKm(a,b)*1000;
+    route.summary.totalDistance=distance;
+    route.summary.totalTime=distance/(4.8*1000/3600);
+    }
+
+    finish(route);
+    try{map.removeControl(r);}catch(_e){}
+    });
+    r.on('routingerror',function(){
+    finish(makeFallbackRoute(a,b,mode,color));
+    try{map.removeControl(r);}catch(_e){}
+    });
+    setTimeout(function(){
+    if(!done){
+    finish(makeFallbackRoute(a,b,mode,color));
+    try{map.removeControl(r);}catch(_e){}
+    }
+    },12000);
+    r.addTo(map);
+    });
+    }
+
+    function formatRouteDuration(totalMinutes) {
+    totalMinutes = Math.round(totalMinutes || 0);
+    return (Math.floor(totalMinutes / 60) > 0 ? Math.floor(totalMinutes / 60) + ' h ' : '') + (totalMinutes % 60) + ' min';
+    }
+
+    function renderMultiSummary(selectedKeys, totals) {
+    const el = document.getElementById('summary');
+    const label = selectedKeys.length + ' journée' + (selectedKeys.length > 1 ? 's' : '') + ' affichée' + (selectedKeys.length > 1 ? 's' : '');
+    let h = '<div class="row"><span>Affichage</span><strong>' + label + '</strong></div>' +
+    '<div class="row"><span>Distance totale</span><strong>' + totals.km + '</strong></div>' +
+    '<div class="row"><span>Route totale</span><strong>' + totals.dur + '</strong></div>' +
+    '<div class="row"><span>Étapes actives</span><strong>' + totals.pts + '</strong></div>';
+
+    h += '<div style="margin-top:8px;font-size:10px;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Journées</div>';
+    selectedKeys.forEach(function(k){
+    const d = days[k];
+    if (!d) return;
+    const activePts = d.pts.filter(p => !p.suppressed).length;
+    h += '<div class="step" style="margin-bottom:2px">' +
+    '<span class="sn"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + d.color + '"></span></span>' +
+    '<span class="sname" style="cursor:default">' + escapeHtml(fmtDate(k)) + '</span>' +
+    '<span class="stime">' + activePts + ' étape' + (activePts > 1 ? 's' : '') + '</span>' +
+    '<span></span></div>';
+    });
+    el.innerHTML = h;
+    }
+
+    function addDayMarkers(day, key) {
+    day.pts.forEach((p, i) => {
+    if (isNaN(p.lat) || isNaN(p.lng)) return;
+    const mk = L.marker([p.lat, p.lng], { icon: mkIcon(i + 1, day.color, p.suppressed, p.type) }).addTo(map);
+    mk.bindPopup('<b>' + escapeHtml(p.name) + '</b>' +
+    '<br><small>' + escapeHtml(fmtDate(key)) + '</small>' +
+    (p.type ? '<br><small>' + escapeHtml(p.type) + '</small>' : '') +
+    (p.suppressed ? '<br><i style="color:#c0392b">Supprimé</i>' : ''));
+    mapMarkers.push(mk);
+    mk.on('click', () => openPlace(key, i));
+    });
+    }
+
+    async function drawOneDayOnMap(key) {
+    const day = days[key];
+    if (!day) return { dist: 0, time: 0, pts: 0, boundsPts: [], sched: null };
+
+    const wps = orderedWaypoints(day);
+    const boundsPts = [];
+    day.pts.forEach(p => { delete p._sched; });
+
+    addDayMarkers(day, key);
+
+    wps.forEach(p => {
+    if (!isNaN(p.lat) && !isNaN(p.lng)) boundsPts.push([p.lat, p.lng]);
+    });
+
+    if (wps.length <= 1) {
+    return { dist: 0, time: 0, pts: wps.length, boundsPts: boundsPts, sched: null };
+    }
+
+    let totalDist = 0;
+    let totalTime = 0;
+
+    for (let i = 0; i < wps.length - 1; i++) {
+    const a = wps[i], b = wps[i + 1];
+    const mode = normLegMode(a.legMode || 'driving');
+    const route = await routeSegment(a, b, mode, day.color);
+    if (route) {
+    totalDist += route.summary.totalDistance || 0;
+    totalTime += route.summary.totalTime || 0;
+    if (route.coordinates) route.coordinates.forEach(c => boundsPts.push([c.lat, c.lng]));
+    } else {
+    boundsPts.push([a.lat, a.lng], [b.lat, b.lng]);
+    }
+    }
+
+    const totMin = Math.round(totalTime / 60);
+    const sched = buildSchedule(wps, totMin);
+    if (sched) sched.forEach(s => { s.pt._sched = s; });
+
+    return { dist: totalDist, time: totalTime, pts: wps.length, boundsPts: boundsPts, sched: sched };
+    }
+
+    async function selectDay(key) {
+    activeKey = key;
+
+    if (key && multiDays.size === 0) multiDays.add(key);
+
+    clearMap();
+
+    let selectedKeys = [...multiDays].filter(k => days[k]);
+    if (!selectedKeys.length && key && days[key]) selectedKeys = [key];
+
+    if (!selectedKeys.length) {
+    renderSummary(null);
+    document.getElementById('mapInfo').style.display = 'none';
+    renderDays();
+    return;
+    }
+
+    document.getElementById('mapInfo').style.display = '';
+    document.getElementById('miDay').textContent = selectedKeys.length === 1 ? fmtDate(selectedKeys[0]) : selectedKeys.length + ' journées';
+
+    let totalDist = 0;
+    let totalTime = 0;
+    let totalPts = 0;
+    let allBounds = [];
+    let activeResult = null;
+
+    for (const k of selectedKeys) {
+    const result = await drawOneDayOnMap(k);
+    totalDist += result.dist;
+    totalTime += result.time;
+    totalPts += result.pts;
+    allBounds = allBounds.concat(result.boundsPts);
+    if (k === activeKey) activeResult = result;
+    }
+
+    if (allBounds.length) {
+    if (allBounds.length === 1) map.setView(allBounds[0], 11);
+    else map.fitBounds(allBounds, { padding: [40, 40] });
+    }
+
+    const km = (totalDist / 1000).toFixed(1) + ' km';
+    const dur = formatRouteDuration(totalTime / 60);
+
+    document.getElementById('miKm').textContent = km;
+    document.getElementById('miDur').textContent = dur;
+    document.getElementById('miPts').textContent = totalPts;
+
+    if (selectedKeys.length === 1) {
+    const onlyKey = selectedKeys[0];
+    const day = days[onlyKey];
+    const dayKm = totalDist ? km : '—';
+    const dayDur = totalTime ? dur : '—';
+    renderSummary(day, dayKm, dayDur, activeResult ? activeResult.sched : null);
+    } else {
+    renderMultiSummary(selectedKeys, { km: km, dur: dur, pts: totalPts });
+    }
+
+    renderDays();
+    saveSelectionState();
+    log('✓ ' + selectedKeys.length + ' journée(s) affichée(s) · ' + km + ' · ' + dur);
+    }
+
+    function toggleMultiDay(key,checked,e){
+    e.stopPropagation();
+    if(checked)multiDays.add(key);else multiDays.delete(key);
+    activeKey=key;
+    saveSelectionState();
+    if(multiDays.size===0){
+    clearMap();
+    document.getElementById('mapInfo').style.display='none';
+    document.getElementById('summary').innerHTML='<div class="note">Aucune journée sélectionnée.</div>';
+    renderDays();
+    log('Aucune journée cochée.');
+    return;
+    }
+    selectDay(key);
+    renderDays();
+    }
+
+    function toggleSupp(key,idx,e){
+    e.stopPropagation();
+    const p=days[key].pts[idx];p.suppressed=!p.suppressed;
+    writeSupprToRaw(p);setDirty();saveCache();selectDay(key);renderDays();
+    }
+
+    async function openPlace(key,idx){
+    const p=days[key].pts[idx];activePlaceRef={key,idx};
+    document.getElementById('placeTitle').textContent=p.name;
+    document.getElementById('placeType').textContent=p.type||'';
+    document.getElementById('placeCoords').textContent=isNaN(p.lat)?'Coordonnées inconnues':p.lat.toFixed(6)+', '+p.lng.toFixed(6);
+    document.getElementById('placeDesc').textContent='Recherche Wikipedia en cours…';
+    document.getElementById('placePhotoWrap').innerHTML='<div class="mphoto-empty">📍</div>';
+    populateEditDaySelect(key);
+    document.getElementById('editTime').value=p.startTime||'';
+    document.getElementById('editDur').value=p.actMin||0;
+    populateTypeSelect(document.getElementById('editType'), p.type || '');
+    document.getElementById('editDA').value=p.da||'';
+    document.getElementById('editLegMode').value=p.legMode||'driving';
+    const btnD=document.getElementById('placeSupprBtn');
+    if(p.suppressed)btnD.classList.add('hidden');else btnD.classList.remove('hidden');
+    const q=encodeURIComponent(p.name);
+    document.getElementById('placeLinks').innerHTML=
+    '<a class="mlink" href="https://www.google.com/search?q='+q+'" target="_blank">🔎 Google</a>'+
+    '<a class="mlink" href="https://www.google.com/maps/search/'+q+'/@'+(p.lat||0)+','+(p.lng||0)+',14z" target="_blank">🗺 Maps</a>'+
+    '<a class="mlink" href="https://www.tripadvisor.fr/Search?q='+q+'" target="_blank">⭐ TripAdvisor</a>';
+    document.getElementById('placeOverlay').classList.remove('hidden');
+    const wiki=await wikiSummary(p.name);
+    if(wiki){
+    document.getElementById('placeDesc').textContent=wiki.text;
+    if(wiki.img){
+    const wrap=document.getElementById('placePhotoWrap');
+    wrap.innerHTML='';
+    const img=document.createElement('img');
+    img.className='mphoto';
+    img.src=wiki.img;
+    img.alt=p.name;
+    img.onerror=function(){this.parentNode.innerHTML='<div class="mphoto-empty">📍</div>';};
+    wrap.appendChild(img);
+    }else{
+    document.getElementById('placePhotoWrap').innerHTML='<div class="mphoto-empty">📍</div>';
+    }
+    if(wiki.url)document.getElementById('placeLinks').innerHTML='<a class="mlink" href="'+wiki.url+'" target="_blank">📖 Wikipedia FR</a>'+document.getElementById('placeLinks').innerHTML;
+    }else{
+    document.getElementById('placeDesc').textContent='Aucune information Wikipedia disponible.';
+    }
+    }
+
+document.getElementById('placeSaveBtn').onclick = function () {
+    if (!activePlaceRef) return;
+
+    const oldKey = activePlaceRef.key;
+    const idx = activePlaceRef.idx;
+
+    if (!days[oldKey] || !days[oldKey].pts[idx]) {
+        toast('⚠ Étape introuvable');
+        return;
+    }
+
+    const p = days[oldKey].pts[idx];
+
+    const oldDate = p.date;
+    const oldName = p.name;
+
+    const newDay = document.getElementById('editDay').value;
+    const newTime = document.getElementById('editTime').value;
+    const newDur = parseInt(document.getElementById('editDur').value, 10) || 0;
+    const newType = document.getElementById('editType').value;
+    const newDA = document.getElementById('editDA').value;
+    const newLegMode = document.getElementById('editLegMode').value || 'driving';
+
+    const row = rawJson.find(function (r) {
+        return String(r[cName] || '').trim() === String(oldName).trim()
+            && isoDate(r[cDate]) === isoDate(oldDate);
+    });
+
+    p.date = newDay;
+    p.startTime = newTime;
+    p.actMin = newDur;
+    p.type = newType;
+    p.da = newDA;
+    p.legMode = normLegMode(newLegMode);
+
+    if (row) {
+        if (cDate) row[cDate] = excelDate(newDay);
+        if (cStart) row[cStart] = newTime;
+        if (cDur) row[cDur] = newDur + ' min';
+        if (cDA) row[cDA] = newDA;
+        row[cLegMode || 'Transport'] = normLegMode(newLegMode);
+
+        row[cType || 'type'] = newType || '';
+    } else {
+        writeToRaw(p);
+    }
+
+    setDirty();
+    saveCache();
+
+    document.getElementById('placeOverlay').classList.add('hidden');
+
+    buildFromRawJson();
+    renderDays();
+    selectDay(newDay);
+
+    toast('✅ Étape modifiée');
+};
+
+    ['placeClose','placeClose2'].forEach(function(id){document.getElementById(id).onclick=function(){document.getElementById('placeOverlay').classList.add('hidden');};});
+    document.getElementById('placeOverlay').onclick=function(e){if(e.target===document.getElementById('placeOverlay'))document.getElementById('placeOverlay').classList.add('hidden');};
+    document.getElementById('placeSupprBtn').onclick=function(){
+    if(!activePlaceRef)return;
+    const key=activePlaceRef.key,idx=activePlaceRef.idx;
+    days[key].pts[idx].suppressed=true;
+    writeSupprToRaw(days[key].pts[idx]);setDirty();saveCache();
+    document.getElementById('placeOverlay').classList.add('hidden');selectDay(key);renderDays();
+    };
+
+    const TRIP_START = '2026-08-05';
+const TRIP_END = '2026-08-19';
+
+function dateRangeKeys(startIso, endIso) {
+    const out = [];
+
+    const d = new Date(startIso + 'T12:00:00');
+    const end = new Date(endIso + 'T12:00:00');
+
+    while (d <= end) {
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+
+        out.push(yyyy + '-' + mm + '-' + dd);
+
+        d.setDate(d.getDate() + 1);
+    }
+
+    return out;
+}
+
+function travelDayKeys(extraKey) {
+    const keys = dateRangeKeys(TRIP_START, TRIP_END);
+
+    // Si une étape a déjà une date hors plage, on la garde dans la liste
+    // pour éviter de perdre sa valeur actuelle.
+    if (
+        extraKey &&
+        extraKey !== 'sans-date' &&
+        !keys.includes(extraKey)
+    ) {
+        keys.push(extraKey);
+        keys.sort();
+    }
+
+    return keys;
+}
+
+ function populateDaySelect() {
+    const sel = document.getElementById('newStepDay');
+    sel.innerHTML = '';
+
+    const keys = travelDayKeys();
+
+    keys.forEach(function (k) {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.textContent = fmtDate(k);
+        sel.appendChild(opt);
+    });
+
+    if (activeKey && activeKey !== 'sans-date' && keys.includes(activeKey)) {
+        sel.value = activeKey;
+    } else {
+        sel.value = TRIP_START;
+    }
+}
+
+ 
+
+    document.getElementById('addStepBtn').onclick=function(){
+    if(!Object.keys(days).length){toast("⚠ Chargez d'abord un fichier");return;}
+    populateDaySelect();
+    document.getElementById('newStepName').disabled=false;
+    document.getElementById('newStepName').value='';
+    document.getElementById('newStepTime').value='';
+    document.getElementById('newStepDur').value='0';
+    populateTypeSelect(document.getElementById('newStepType'), '');
+    document.getElementById('newStepDA').value='';
+    document.getElementById('newStepLegMode').value='driving';
+    document.getElementById('addStepOverlay').classList.remove('hidden');
+    };
+
+    document.getElementById('addStepClose').onclick=document.getElementById('addStepCancel').onclick=function(){
+    document.getElementById('addStepOverlay').classList.add('hidden');
+    };
+
+    document.getElementById('addStepCreate').onclick=async function(){
+    const dayKey=document.getElementById('newStepDay').value;
+    const name=document.getElementById('newStepName').value.trim();
+    const time=document.getElementById('newStepTime').value;
+    const dur=parseInt(document.getElementById('newStepDur').value)||0;
+    const type=document.getElementById('newStepType').value;
+    const da=document.getElementById('newStepDA').value;
+    const legMode=document.getElementById('newStepLegMode').value || 'driving';
+    if(!dayKey){toast('⚠ Sélectionnez une journée');return;}
+    if(!name){toast('⚠ Entrez un nom');return;}
+    const btn=document.getElementById('addStepCreate');
+    btn.textContent='🔍 Géocodage...';btn.disabled=true;
+    const geo=await geocode(name,geoCountryHint);
+    if(!geo){toast('⚠ Lieu non trouvé sur la carte');btn.textContent='➕ Créer';btn.disabled=false;return;}
+    const newRow={};
+    newRow[cLat]=geo.lat;newRow[cLng]=geo.lng;newRow[cName]=name;if(cDate)newRow[cDate]=excelDate(dayKey);
+    if(time&&cStart)newRow[cStart]=time;
+    if(dur&&cDur)newRow[cDur]=dur;
+    if (type) newRow[cType || 'type'] = type;
+    if(da&&cDA)newRow[cDA]=da;
+    newRow[cLegMode || 'Transport']=normLegMode(legMode);
+    newRow['Suppr']='';
+    rawJson.push(newRow);
+    const newPt={lat:geo.lat,lng:geo.lng,name:name,date:dayKey,da:da,type:type,startTime:time,actMin:dur,suppressed:false,legMode:legMode};
+    currentData.push(newPt);
+    if(!days[dayKey])days[dayKey]={key:dayKey,color:COLORS[Object.keys(days).length%COLORS.length],pts:[]};
+    days[dayKey].pts.push(newPt);
+    setDirty();saveCache();saveSelectionState();
+    document.getElementById('addStepOverlay').classList.add('hidden');
+    btn.textContent='➕ Créer';btn.disabled=false;
+    renderDays();selectDay(dayKey);
+    toast('✅ Étape ajoutée');
+    };
+
+    function writeSupprToRaw(p){
+    const row=rawJson.find(function(r){
+    return String(r[cName]||'').trim()===String(p.name).trim()
+    && isoDate(r[cDate])===isoDate(p.date);
+    });
+    if(row)row['Suppr']=p.suppressed?'X':'';
+    }
+    function writeToRaw(p){
+    let row=rawJson.find(function(r){
+    return String(r[cName]||'').trim()===String(p.name).trim()
+    && isoDate(r[cDate])===isoDate(p.date);
+    });
+    if(!row){row={};rawJson.push(row);}
+    row[cLat]=p.lat;row[cLng]=p.lng;row[cName]=p.name;
+    if(cDate)row[cDate]=excelDate(p.date);
+    if(cStart)row[cStart]=p.startTime;
+    if(cDur)row[cDur]=p.actMin;
+    if(cDA)row[cDA]=p.da;
+    row[cType || 'type'] = p.type || '';
+    row[cLegMode || 'Transport']=normLegMode(p.legMode||'driving');
+    row['Suppr']=p.suppressed?'X':'';
+    }
+
+ function populateEditDaySelect(selectedKey) {
+    const sel = document.getElementById('editDay');
+    sel.innerHTML = '';
+
+    const keys = travelDayKeys(selectedKey);
+
+    keys.forEach(function (k) {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.textContent = fmtDate(k);
+        sel.appendChild(opt);
+    });
+
+    // Cas d’un point sans date : on propose une vraie journée de voyage.
+    if (!selectedKey || selectedKey === 'sans-date') {
+        if (activeKey && activeKey !== 'sans-date' && keys.includes(activeKey)) {
+            sel.value = activeKey;
+        } else {
+            sel.value = TRIP_START;
+        }
+    } else {
+        sel.value = selectedKey;
+    }
+}
+
+    function saveCache(){
+    try{
+    localStorage.setItem(STORAGE_KEY,JSON.stringify({
+    rawJson:rawJson,
+    sourceFile:sourceFile,
+    sheetName:sheetName,
+    columns: {
+    cLat: cLat,
+    cLng: cLng,
+    cName: cName,
+    cDate: cDate,
+    cDA: cDA,
+    cStart: cStart,
+    cDur: cDur,
+    cLegMode: cLegMode,
+    cType: cType
+},
+typeOptions: typeOptions,
+    savedAt:new Date().toISOString()
+    }));
+    }catch(e){}
+    }
+
+    function applyColumns(cols){
+    function cf(){
+    const names=Array.prototype.slice.call(arguments);
+    return cols.find(function(c){return names.some(function(x){return String(c).toLowerCase().trim()===String(x).toLowerCase().trim();});})||null;
+    }
+    cLat=cf('latitude','lat');
+    cLng=cf('longitude','lng','long');
+    cName=cf('name','nom','lieu','place');
+    cDate=cf('jour','date','day');
+    cDA=cf('da');
+    cStart=cf('heure départ','heure depart','heure');
+    cDur=cf('durée','duree','durée activité','duree activite');
+    cLegMode=cf('transport','mode transport','transport vers l’étape suivante',"transport vers l'etape suivante",'legmode') || 'Transport';
+    cType=cf('type','types','catégorie','categorie');
+    }
+    function buildFromRawJson(){
+    if(!rawJson.length)return false;
+    currentData=rawJson.map(function(r){return{
+    lat:parseFloat(String(r[cLat]||'').replace(',','.')),
+    lng:parseFloat(String(r[cLng]||'').replace(',','.')),
+    name:String(r[cName]||'?').trim(),
+    date:cDate?isoDate(r[cDate]):'sans-date',
+    da:cDA?String(r[cDA]||'').trim():'',
+    type: cType ? String(r[cType] || '').trim() : String(r.type || '').trim(),
+    startTime:cStart?String(r[cStart]||'').trim():'',
+    actMin:cDur?parseDur(r[cDur]):0,
+    legMode:normLegMode(r[cLegMode || 'Transport'] || 'driving'),
+    suppressed:String(r['Suppr']||'').toUpperCase()==='X'
+    };}).filter(function(r){return !isNaN(r.lat)&&!isNaN(r.lng);});
+
+    if(!currentData.length){log('❌ Aucun point valide.');return false;}
+    days=groupByDay(currentData);
+    const keys=Object.keys(days).sort();
+    if(keys.length){
+    activeKey=activeKey&&days[activeKey]?activeKey:keys[0];
+    if(!multiDays.size)multiDays.add(activeKey);
+    openKeys.add(activeKey);
+    }
+    renderDays();
+    if(activeKey)selectDay(activeKey);
+    try{map.fitBounds(currentData.map(function(p){return[p.lat,p.lng];}),{padding:[40,40]});}catch(e){}
+    return true;
+    }
+
+    function restoreFromCache(){
+    try{
+    const raw=localStorage.getItem(STORAGE_KEY);
+    if(!raw)return false;
+    const c=JSON.parse(raw);
+    if(!c||!c.rawJson||!c.rawJson.length)return false;
+    rawJson=c.rawJson;
+    sourceFile=c.sourceFile||'Allemagne.xlsx';
+    sheetName=c.sheetName||'Sheet1';
+    const col=c.columns||{};
+    cLat = col.cLat;
+cLng = col.cLng;
+cName = col.cName;
+cDate = col.cDate;
+cDA = col.cDA;
+cStart = col.cStart;
+cDur = col.cDur;
+cLegMode = col.cLegMode || 'Transport';
+cType = col.cType;
+
+typeOptions = Array.isArray(c.typeOptions) ? c.typeOptions : [];
+refreshTypeSelects();
+    if(!cLat||!cLng||!cName){log('⚠ Cache incomplet.');return false;}
+    const ok=buildFromRawJson();
+    if(ok)log('📂 Données restaurées depuis la mémoire locale : '+sourceFile);
+    return ok;
+    }catch(e){log('⚠ Erreur restauration cache.');return false;}
+    }
+
+    async function openExcelLocal(){
+    if(window.showOpenFilePicker){
+    try{
+    const handles=await window.showOpenFilePicker({
+    multiple:false,
+    types:[{description:'Fichiers Excel',accept:{'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':['.xlsx'],'application/vnd.ms-excel':['.xls']}}]
+    });
+    currentFileHandle=handles[0];
+    const file=await currentFileHandle.getFile();
+    await loadExcel(file);
+    return;
+    }catch(e){
+    if(e && e.name==='AbortError')return;
+    console.warn(e);
+    }
+    }
+    document.getElementById('fileInput').click();
+    }
+
+    async function loadExcel(file){
+    sourceFile=file.name;
+    geoCountryHint=sourceFile.replace(/\.xlsx?$/i,'').replace(/[_-]/g,' ');
+    let wb;
+    try{wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});}
+    catch(e){log('❌ Erreur lecture : '+(e&&e.message?e.message:e));return false;}
+    sheetName = wb.SheetNames[0];
+wbRaw = wb;
+
+rawJson = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], {
+    defval: '',
+    raw: false
+});
+
+if (!rawJson.length) {
+    log('❌ Feuille vide.');
+    return false;
+}
+
+applyColumns(Object.keys(rawJson[0]));
+
+// Charge les types depuis l'onglet Liste
+typeOptions = loadTypeOptionsFromWorkbook(wb);
+
+// Fallback : si l'onglet Liste est absent ou vide,
+// on récupère les types déjà présents dans la feuille principale.
+if (!typeOptions.length) {
+    const typeKey = cType || 'type';
+    typeOptions = uniqueClean(rawJson.map(r => r[typeKey]));
+}
+
+refreshTypeSelects();
+
+if (!cLat || !cLng || !cName) {
+    log('❌ Colonnes introuvables (lat/lng/nom).');
+    return false;
+}
+
+    const missing=rawJson.filter(function(r){return isNaN(parseFloat(String(r[cLat]||'')))||isNaN(parseFloat(String(r[cLng]||'')));});
+    let geoCount=0;
+    if(missing.length){
+    toast('🔎 Géocodage des lieux manquants… (patientez)');
+    await concurrentMap(missing, async function(r){
+    const g=await geocode(String(r[cName]||''),geoCountryHint);
+    if(g){r[cLat]=g.lat;r[cLng]=g.lng;geoCount++;}
+    }, 2, 1100);
+    if(geoCount)setDirty();
+    }
+
+    const ok=buildFromRawJson();
+    if(!ok)return false;
+
+    saveCache();
+    log('✓ '+currentData.length+' points – '+Object.keys(days).length+' journée(s)'+(geoCount?' – '+geoCount+' géocodé(s)':''));
+    toast('✅ Fichier chargé');
+    return true;
+    }
+
+    const dropTarget=document.getElementById('dropTarget');
+    const dropZone=document.getElementById('dropZone');
+    let dragN=0;
+    dropTarget.addEventListener('dragenter',function(e){e.preventDefault();dragN++;dropZone.classList.add('active');});
+    dropTarget.addEventListener('dragleave',function(e){e.preventDefault();dragN=Math.max(0,dragN-1);if(!dragN)dropZone.classList.remove('active');});
+    dropTarget.addEventListener('dragover',function(e){e.preventDefault();});
+    dropTarget.addEventListener('drop',async function(e){
+    e.preventDefault();dragN=0;dropZone.classList.remove('active');
+    let f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];
+    currentFileHandle=null;
+    try{
+    const item=e.dataTransfer&&e.dataTransfer.items&&e.dataTransfer.items[0];
+    if(item&&item.getAsFileSystemHandle){
+    const handle=await item.getAsFileSystemHandle();
+    if(handle&&handle.kind==='file'){
+    currentFileHandle=handle;
+    f=await handle.getFile();
+    }
+    }
+    }catch(_e){}
+    if(!f)return;
+    if(!/\.xlsx?$/i.test(f.name)){toast('⚠ Fichier .xlsx requis');return;}
+    loadExcel(f);
+    });
+    document.getElementById('openExcelBtn').onclick=openExcelLocal;
+    document.getElementById('fileInput').addEventListener('change',function(e){
+    currentFileHandle=null;
+    if(e.target.files[0])loadExcel(e.target.files[0]);
+    });
+
+    window.addEventListener('DOMContentLoaded',function(){
+    document.getElementById('serverStatus').textContent='Mode local · Charger permet aussi l'enregistrement direct sur Chrome/Edge';
+    const loaded=restoreFromCache();
+    if(!loaded){
+    log('Prêt. Chargez un fichier Excel depuis votre ordinateur.');
+    document.getElementById('daysWrap').innerHTML='<div class="note" style="padding:4px">Aucun fichier chargé.</div>';
+    document.getElementById('summary').innerHTML='<div class="note">Sélectionnez une journée.</div>';
+    document.getElementById('mapInfo').style.display='none';
+    }
+    });
+</script>
+</body>
+</html>
